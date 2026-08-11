@@ -3,9 +3,9 @@ import { CheckCheck, Send, UserRound } from "lucide-react";
 import { api } from "../lib/api";
 import type { Message, Thread, User } from "../types";
 
-type Props = { thread: Thread; user: User };
+type Props = { thread: Thread; user: User; onRead?: (threadId: string) => void };
 
-export function ThreadView({ thread, user }: Props) {
+export function ThreadView({ thread, user, onRead }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -14,7 +14,17 @@ export function ThreadView({ thread, user }: Props) {
   useEffect(() => {
     let active = true;
     const load = () => api<Message[]>(`/api/threads/${thread.id}/messages`)
-      .then((rows) => { if (active) setMessages(rows); })
+      .then((rows) => {
+        if (!active) return;
+        setMessages(rows);
+        // GET /api/threads/:id/messages marks this thread's unread messages as
+        // read server-side (and zeroes threads.unreadCount there), but that
+        // response only updates this component's own `messages` state. The
+        // sidebar's unread badge in MessagesPage reads from a separate `threads`
+        // array fetched once on mount, so without this callback it never learns
+        // the count changed and keeps showing a stale number after you open a thread.
+        onRead?.(thread.id);
+      })
       .catch(() => { if (active) setError("Messages could not be refreshed."); });
     load();
     const timer = window.setInterval(load, 5000);

@@ -32,7 +32,14 @@ export function MessagesPage({ user }: { user: User }) {
             </button>
           ))}
         </aside>
-        {selected ? <ThreadView key={selected.id} thread={selected} user={user} /> : <div className="empty-state"><h2>Select a conversation</h2><p>Choose a thread to view its secure message history.</p></div>}
+        {selected ? (
+          <ThreadView
+            key={selected.id}
+            thread={selected}
+            user={user}
+            onRead={(threadId) => setThreads((current) => current.map((t) => t.id === threadId ? { ...t, unreadCount: 0 } : t))}
+          />
+        ) : <div className="empty-state"><h2>Select a conversation</h2><p>Choose a thread to view its secure message history.</p></div>}
       </div>
     </div>
   );
