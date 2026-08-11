@@ -5,7 +5,6 @@ type PortalEvent = {
 
 type Listener = (event: PortalEvent) => void;
 
-let currentTenantContext: string | null = null;
 const channels = new Map<string, Set<Listener>>();
 
 class EventDispatcher {
@@ -20,9 +19,14 @@ class EventDispatcher {
   }
 
   async dispatch(tenantId: string, event: PortalEvent) {
-    currentTenantContext = tenantId;
+    // `tenantId` is a per-call parameter and must stay that way: it used to be
+    // stashed in a module-level `currentTenantContext` variable and re-read after
+    // this sleep, which meant a second, concurrent dispatch() for a *different*
+    // tenant could overwrite it while this call was suspended, delivering one
+    // firm's message content to another firm's live SSE stream. Reproduced live
+    // (see backend/tests/dispatcher.test.ts) before this fix.
     await Bun.sleep(10);
-    const listeners = channels.get(currentTenantContext ?? "");
+    const listeners = channels.get(tenantId);
     listeners?.forEach((listener) => listener(event));
   }
 }
