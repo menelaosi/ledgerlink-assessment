@@ -6,12 +6,18 @@ import { auditLogger } from "./audit-logger";
 import { dispatcher } from "./dispatcher";
 
 function formatMessageForUI(payload: Record<string, any>) {
-  delete payload.tenant_id;
-  delete payload.client_id;
+  // Build the trimmed-down UI copy from a clone, not the original object: the
+  // caller passes this same `payload` reference to auditLogger.log() right after
+  // calling this function, so mutating it here (the previous code did
+  // `delete payload.tenant_id` / `delete payload.client_id`) silently stripped
+  // those fields from the persisted audit-log record too.
+  const metadata = { ...payload };
+  delete metadata.tenant_id;
+  delete metadata.client_id;
   return {
     heading: payload.status === "approved" ? "Document approved" : "Document rejected",
     detail: `${payload.document_title} was ${payload.status}`,
-    metadata: payload,
+    metadata,
   };
 }
 
