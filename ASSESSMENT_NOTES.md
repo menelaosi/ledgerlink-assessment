@@ -96,6 +96,41 @@ plain property froze `false` in at `config.ts`'s first import (which happens
 transitively via `db/index.ts` before `seed.ts` sets the env var), which broke seeding
 until caught by `backend/tests/config.test.ts` and the manual `bun run seed` check.
 
+### 6. Low — sidebar unread-count badge doesn't clear when a thread is opened
+
+Found during a manual click-through pass *after* the fixes above were already
+committed and pushed — not by static review or the automated suite, and not by me:
+I (the candidate) opened a conversation as a seeded user and the unread badge in the
+thread list kept showing its old count. The backend was already correct:
+`backend/src/routes/threads.ts`'s `listMessages` marks a thread's messages read and
+zeroes `threads.unreadCount` server-side the moment `GET
+/api/threads/:id/messages` runs (i.e. the instant you open a thread). The bug was
+purely on the frontend: `MessagesPage.tsx` fetches `/api/threads` exactly once on
+mount and never again, and the sidebar badge renders from that now-stale array;
+`ThreadView.tsx` only applied the "read" response to its own local `messages` state,
+with no path back up to its parent to say the count had changed.
+
+**Fix:** added an `onRead` callback prop, passed from `MessagesPage` into
+`ThreadView`, fired whenever a thread's messages successfully load. The parent
+zeroes that thread's `unreadCount` in its own state when it fires — no extra network
+round trip, and correct by construction since the server always ends up at
+`unreadCount: 0` after a successful load of that route.
+
+This is the strongest evidence in this review for actually clicking through the UI
+rather than trusting API-level tests alone: `bun run test` and every curl/SSE
+reproduction used for findings #1–#5 never would have caught this, because they
+never rendered the React tree that had gone stale.
+
+### 7. Low — deprecated `tsconfig` `baseUrl` option
+
+`backend/tsconfig.json` set `baseUrl: "."`, a pre-existing leftover from the
+original starter (unrelated to any of the fixes above — confirmed by checking the
+original zip). TypeScript 5.9 (what `bun install` actually resolves, ahead of the
+declared `^5.8.3`) warns that `baseUrl` is deprecated for removal in TS 7.0.
+Confirmed nothing in the backend relies on non-relative imports or a `paths`
+mapping, so removed the option outright rather than silencing the warning with
+`ignoreDeprecations`.
+
 ## Investigated, not changed
 
 - **CORS / CSRF on state-changing routes** (`http.ts`'s `withCors`, message/document
@@ -138,6 +173,12 @@ until caught by `backend/tests/config.test.ts` and the manual `bun run seed` che
   step) — earlier manual exploit testing during investigation had left one seeded user
   (`maya.chen@client-north.test`) with an escalated role/tenant; that state does not
   persist in the delivered repo.
+- After the repo was pushed, I (the candidate) did a manual click-through pass in the
+  browser as different seeded users, separate from the automated/API-level
+  verification above. That pass is what surfaced finding #6 — the unread-badge
+  desync — which no curl reproduction or `bun test` run had caught, since none of
+  them ever rendered the frontend. Fixed and re-verified via the same manual pass;
+  `bun run build` and `bun run test` re-confirmed clean afterward.
 
 ## Known limitations
 
