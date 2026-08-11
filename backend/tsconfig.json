@@ -1,8 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["bun"],
-    "baseUrl": "."
+    "types": ["bun"]
   },
   "include": ["src", "tests", "drizzle.config.ts"]
 }
