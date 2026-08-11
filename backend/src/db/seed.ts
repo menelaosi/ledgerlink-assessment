@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db, migrate, sqlite } from ".";
 import { documentRequests, messages, tenants, threads, users } from "./schema";
 
-process.env.SEEDING = "true";
+process.env.ALLOW_SIGNUP = "true";
 const { auth } = await import("../auth");
 
 const firms = [
